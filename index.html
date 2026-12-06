@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your song, on vinyl</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Karla:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#1c1421; --deck:#2b2132; --deck-edge:#3a2d42;
+  --ink:#f3e9dc; --muted:#b9a9c2; --accent:#f0b24a; --vinyl:#0c090e;
+  --d:min(88vw,340px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  background:radial-gradient(ellipse at 50% 20%,#2e2036 0%,var(--bg) 70%);
+  color:var(--ink);font-family:Karla,system-ui,sans-serif;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:22px;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));
+  overflow-x:hidden;text-align:center;
+}
+.deck{
+  position:relative;width:var(--d);height:var(--d);border-radius:calc(var(--d)*.05);
+  background:linear-gradient(145deg,var(--deck-edge),var(--deck));
+  box-shadow:0 24px 50px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08);
+}
+.record{
+  position:absolute;left:calc(var(--d)*.07);top:calc(var(--d)*.07);
+  width:calc(var(--d)*.86);height:calc(var(--d)*.86);border-radius:50%;
+  background:
+    conic-gradient(from 20deg,rgba(255,255,255,0) 0 20%,rgba(255,255,255,.09) 25%,rgba(255,255,255,0) 32% 70%,rgba(255,255,255,.09) 75%,rgba(255,255,255,0) 82%),
+    repeating-radial-gradient(circle,#14101a 0 2px,#07050a 2px 4px);
+  border:0;padding:0;cursor:pointer;
+  box-shadow:0 6px 18px rgba(0,0,0,.6);
+  animation:spin 1.8s linear infinite;animation-play-state:paused;
+}
+.playing .record{animation-play-state:running}
+@keyframes spin{to{transform:rotate(360deg)}}
+.label{
+  position:absolute;inset:0;margin:auto;width:34%;height:34%;border-radius:50%;
+  background:linear-gradient(135deg,var(--accent),#c4562f) center/cover no-repeat;
+  box-shadow:inset 0 0 0 2px rgba(0,0,0,.25);
+}
+.label::after{content:"";position:absolute;inset:0;margin:auto;width:9%;height:9%;border-radius:50%;background:var(--bg)}
+.arm{
+  position:absolute;right:calc(var(--d)*.06);top:calc(var(--d)*.04);
+  width:calc(var(--d)*.2);height:calc(var(--d)*.5);
+  transform-origin:calc(var(--d)*.1) calc(var(--d)*.03);
+  transform:rotate(-12deg);transition:transform .9s cubic-bezier(.3,.7,.2,1);pointer-events:none;
+}
+.playing .arm{transform:rotate(19deg)}
+.arm i{position:absolute;display:block}
+.arm .pivot{left:calc(50% - var(--d)*.045);top:0;width:calc(var(--d)*.09);height:calc(var(--d)*.09);border-radius:50%;background:#58486a;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.arm .bar{left:calc(50% - 2px);top:calc(var(--d)*.04);width:4px;height:calc(var(--d)*.44);background:linear-gradient(#d8ccdf,#8f7f9c);border-radius:2px}
+.arm .head{left:calc(50% - var(--d)*.025);top:calc(var(--d)*.46);width:calc(var(--d)*.05);height:calc(var(--d)*.07);background:var(--accent);border-radius:3px}
+.info{max-width:340px}
+h1{font-family:"DM Serif Display",Georgia,serif;font-weight:400;font-size:clamp(26px,7vw,34px);line-height:1.1;margin:0 0 6px}
+.artist{color:var(--muted);font-size:17px;margin:0 0 14px}
+.note{font-style:italic;font-size:16px;line-height:1.5;margin:0 auto 4px;max-width:30ch}
+.note:empty{display:none}
+button.play{
+  font:600 17px Karla,sans-serif;color:#2a1a05;background:var(--accent);
+  border:0;border-radius:999px;padding:14px 34px;min-width:150px;cursor:pointer;
+}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#status{min-height:1.3em;font-size:14px;color:var(--muted);margin:0}
+#yt{position:fixed;left:-9999px;top:0;width:200px;height:200px}
+@media (prefers-reduced-motion:reduce){.record{animation-duration:6s}.arm{transition:none}}
+</style>
+</head>
+<body>
+
+<div class="deck" id="deck">
+  <button class="record" id="record" aria-label="Play or pause the record"><span class="label" id="label"></span></button>
+  <div class="arm" aria-hidden="true"><i class="pivot"></i><i class="bar"></i><i class="head"></i></div>
+</div>
+
+<div class="info">
+  <h1 id="title"></h1>
+  <p class="artist" id="artist"></p>
+  <p class="note" id="note"></p>
+</div>
+
+<button class="play" id="play">Play</button>
+<p id="status" role="status">Tap the record to play</p>
+<div id="yt"></div>
+
+<script>
+/* ---------- EDIT YOUR ORDERS HERE ----------
+   Link format: yoursite.com/?id=order101
+   yt    = YouTube video ID (the part after v= in the URL)
+   cover = optional image URL or a file you upload next to index.html (e.g. "covers/101.jpg")
+   start = optional start time in seconds
+*/
+const ORDERS = {
+  demo:     { title:"Your song here", artist:"Artist name", yt:"dQw4w9WgXcQ", note:"Happy anniversary. Play this one loud." },
+  order101: { title:"Song title",    artist:"Artist name", yt:"", cover:"", note:"For Mia, with love.", start:0 }
+};
+
+const q = new URLSearchParams(location.search);
+const base = ORDERS[q.get("id")] || ORDERS.demo;
+// Any value in the link overrides the table: ?title=...&artist=...&yt=...&cover=...&note=...&start=...
+const song = {};
+["title","artist","yt","cover","note","start"].forEach(k => song[k] = q.get(k) ?? base[k] ?? "");
+
+document.getElementById("title").textContent = song.title;
+document.getElementById("artist").textContent = song.artist;
+document.getElementById("note").textContent = song.note;
+document.title = song.title ? song.title + " · " + song.artist : document.title;
+if (song.cover) document.getElementById("label").style.backgroundImage = "url('" + song.cover.replace(/'/g,"%27") + "')";
+
+const deck = document.getElementById("deck");
+const status = document.getElementById("status");
+const playBtn = document.getElementById("play");
+let player, ready = false, wantPlay = false;
+
+function setUI(playing){
+  deck.classList.toggle("playing", playing);
+  playBtn.textContent = playing ? "Pause" : "Play";
+  status.textContent = playing ? "Now playing" : "Tap the record to play";
+}
+
+window.onYouTubeIframeAPIReady = function(){
+  if (!song.yt) { status.textContent = "No song is linked to this keychain yet."; return; }
+  player = new YT.Player("yt", {
+    width:"200", height:"200", videoId:song.yt,
+    playerVars:{ playsinline:1, controls:0, rel:0, start:parseInt(song.start)||0 },
+    events:{
+      onReady(){ ready = true; if (wantPlay) player.playVideo(); },
+      onStateChange(e){
+        if (e.data === 1) setUI(true);
+        else if (e.data === 2 || e.data === 0) setUI(false);
+      },
+      onError(){ setUI(false); status.textContent = "This song can't be played here. Please contact the seller."; }
+    }
+  });
+};
+
+function toggle(){
+  if (!song.yt) return;
+  if (!ready){ wantPlay = true; status.textContent = "Loading…"; return; }
+  // Must be called directly from the tap so iOS and Chrome allow audio
+  player.getPlayerState() === 1 ? player.pauseVideo() : player.playVideo();
+}
+document.getElementById("record").addEventListener("click", toggle);
+playBtn.addEventListener("click", toggle);
+
+const s = document.createElement("script");
+s.src = "https://www.youtube.com/iframe_api";
+document.head.appendChild(s);
+</script>
+</body>
+</html>
