@@ -67,6 +67,13 @@ button.play{
 }
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #status{min-height:1.3em;font-size:14px;color:var(--muted);margin:0}
+.track{font-size:15px;color:var(--accent);margin:0 0 10px;min-height:1.2em}
+.track:empty{display:none}
+.controls{display:flex;gap:14px;align-items:center;justify-content:center}
+button.ghost{width:46px;height:46px;border-radius:50%;border:1px solid rgba(243,233,220,.3);background:transparent;color:var(--ink);font:400 26px/1 Karla,sans-serif;cursor:pointer;padding:0 0 3px}
+.tracks{list-style:none;margin:0;padding:0;width:min(340px,100%);max-height:150px;overflow-y:auto;text-align:left}
+.tracks button{width:100%;background:none;border:0;border-bottom:1px solid rgba(243,233,220,.1);color:var(--muted);font:16px Karla,sans-serif;padding:9px 4px;text-align:left;cursor:pointer}
+.tracks button.on{color:var(--accent);font-weight:600}
 .logo{
   position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));
   width:58px;opacity:.4;pointer-events:none;
@@ -86,31 +93,48 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div class="info">
   <h1 id="title"></h1>
   <p class="artist" id="artist"></p>
+  <p class="track" id="track"></p>
   <p class="note" id="note"></p>
 </div>
 
-<button class="play" id="play">Play</button>
+<div class="controls">
+  <button class="ghost" id="prev" aria-label="Previous track" hidden>&lsaquo;</button>
+  <button class="play" id="play">Play</button>
+  <button class="ghost" id="next" aria-label="Next track" hidden>&rsaquo;</button>
+</div>
 <p id="status" role="status">Tap the record to play</p>
+<ol class="tracks" id="tracks" hidden></ol>
 <div class="logo"><img src="logo.png" alt="AC forKeeps"></div>
 <div id="yt"></div>
 
 <script>
 /* ---------- EDIT YOUR ORDERS HERE ----------
    Link format: yoursite.com/?id=order101
-   yt    = YouTube video ID (the part after v= in the URL)
-   cover = optional image URL or a file you upload next to index.html (e.g. "covers/101.jpg")
-   start = optional start time in seconds
+   Single song: add yt:"VIDEOID"
+   Album: add tracks:[{title:"Song 1", yt:"VIDEOID1"}, {title:"Song 2", yt:"VIDEOID2"}]
+          (title/artist/cover/note then describe the whole album)
+   cover = optional image, e.g. "covers/101.jpg"   start = optional start second (per order or per track)
 */
 const ORDERS = {
   demo:     { title:"Your song here", artist:"Artist name", yt:"dQw4w9WgXcQ", note:"Happy anniversary. Play this one loud." },
-  order101: { title:"Song title",    artist:"Artist name", yt:"", cover:"", note:"For Mia, with love.", start:0 }
+  order101: { title:"Song title", artist:"Artist name", yt:"", cover:"", note:"For Mia, with love." },
+  album102: { title:"Album title", artist:"Artist name", cover:"", note:"Our favorites, in order.",
+              tracks:[ {title:"Track one", yt:""}, {title:"Track two", yt:""} ] }
 };
 
 const q = new URLSearchParams(location.search);
 const base = ORDERS[q.get("id")] || ORDERS.demo;
-// Any value in the link overrides the table: ?title=...&artist=...&yt=...&cover=...&note=...&start=...
+// Link overrides: ?title=&artist=&cover=&note=&start=  and for songs ?yt=ID  or an album ?yt=ID1,ID2,ID3&tracks=Name1|Name2|Name3
 const song = {};
-["title","artist","yt","cover","note","start"].forEach(k => song[k] = q.get(k) ?? base[k] ?? "");
+["title","artist","cover","note","start"].forEach(k => song[k] = q.get(k) ?? base[k] ?? "");
+let tracks = [];
+if (q.get("yt")) {
+  const names = (q.get("tracks") || "").split("|");
+  tracks = q.get("yt").split(",").map((y,i) => ({ yt:y.trim(), title:names[i] || song.title || "Track " + (i+1) }));
+} else if (base.tracks) tracks = base.tracks.filter(t => t.yt);
+else if (base.yt) tracks = [{ yt:base.yt, title:base.title }];
+tracks[0] && song.start && (tracks[0].start = tracks[0].start || song.start);
+const multi = tracks.length > 1;
 
 document.getElementById("title").textContent = song.title;
 document.getElementById("artist").textContent = song.artist;
@@ -121,7 +145,9 @@ if (song.cover) document.getElementById("label").style.backgroundImage = "url('"
 const deck = document.getElementById("deck");
 const status = document.getElementById("status");
 const playBtn = document.getElementById("play");
-let player, ready = false, wantPlay = false;
+const trackEl = document.getElementById("track");
+const listEl = document.getElementById("tracks");
+let player, ready = false, wantPlay = false, cur = 0;
 
 function setUI(playing){
   deck.classList.toggle("playing", playing);
@@ -129,24 +155,58 @@ function setUI(playing){
   status.textContent = playing ? "Now playing" : "Tap the record to play";
 }
 
+function showTrack(){
+  if (!multi) return;
+  trackEl.textContent = (cur + 1) + ". " + tracks[cur].title;
+  [...listEl.children].forEach((li,i) => li.firstChild.classList.toggle("on", i === cur));
+}
+
+function loadTrack(i, autoplay){
+  cur = i; showTrack();
+  if (!ready){ wantPlay = autoplay; return; }
+  const o = { videoId:tracks[i].yt, startSeconds:parseInt(tracks[i].start) || 0 };
+  autoplay ? player.loadVideoById(o) : player.cueVideoById(o);
+}
+
+if (multi){
+  tracks.forEach((t,i) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.textContent = (i + 1) + ". " + t.title;
+    b.onclick = () => loadTrack(i, true);
+    li.appendChild(b); listEl.appendChild(li);
+  });
+  listEl.hidden = false;
+  document.getElementById("prev").hidden = document.getElementById("next").hidden = false;
+  document.getElementById("prev").onclick = () => loadTrack((cur + tracks.length - 1) % tracks.length, true);
+  document.getElementById("next").onclick = () => loadTrack((cur + 1) % tracks.length, true);
+  showTrack();
+}
+
 window.onYouTubeIframeAPIReady = function(){
-  if (!song.yt) { status.textContent = "No song is linked to this keychain yet."; return; }
+  if (!tracks.length) { status.textContent = "No song is linked to this keychain yet."; return; }
   player = new YT.Player("yt", {
-    width:"200", height:"200", videoId:song.yt,
-    playerVars:{ playsinline:1, controls:0, rel:0, start:parseInt(song.start)||0 },
+    width:"200", height:"200", videoId:tracks[0].yt,
+    playerVars:{ playsinline:1, controls:0, rel:0, start:parseInt(tracks[0].start) || 0 },
     events:{
-      onReady(){ ready = true; if (wantPlay) player.playVideo(); },
+      onReady(){ ready = true; if (wantPlay) loadTrack(cur, true); },
       onStateChange(e){
         if (e.data === 1) setUI(true);
-        else if (e.data === 2 || e.data === 0) setUI(false);
+        else if (e.data === 2) setUI(false);
+        else if (e.data === 0){
+          if (cur < tracks.length - 1) loadTrack(cur + 1, true);
+          else { setUI(false); loadTrack(0, false); }
+        }
       },
-      onError(){ setUI(false); status.textContent = "This song can't be played here. Please contact the seller."; }
+      onError(){
+        if (cur < tracks.length - 1){ loadTrack(cur + 1, true); status.textContent = "Skipped a track that can't play here"; }
+        else { setUI(false); status.textContent = "This song can't be played here. Please contact the seller."; }
+      }
     }
   });
 };
 
 function toggle(){
-  if (!song.yt) return;
+  if (!tracks.length) return;
   if (!ready){ wantPlay = true; status.textContent = "Loading…"; return; }
   // Must be called directly from the tap so iOS and Chrome allow audio
   player.getPlayerState() === 1 ? player.pauseVideo() : player.playVideo();
