@@ -40,7 +40,7 @@ body{
 .playing .record{animation-play-state:running}
 @keyframes spin{to{transform:rotate(360deg)}}
 .label{
-  position:absolute;inset:0;margin:auto;width:34%;height:34%;border-radius:50%;
+  position:absolute;inset:0;margin:auto;width:54%;height:54%;border-radius:50%;
   background:linear-gradient(135deg,var(--accent),#c4562f) center/cover no-repeat;
   box-shadow:inset 0 0 0 2px rgba(0,0,0,.25);
 }
@@ -117,13 +117,7 @@ button.ghost{width:46px;height:46px;border-radius:50%;border:1px solid rgba(243,
 */
 const ORDERS = {
   demo:     { title:"Your song here", artist:"Artist name", yt:"dQw4w9WgXcQ", note:"Happy anniversary. Play this one loud." },
-  order101: { title:"Horizon", artist:"Remioromen", yt:"", cover:"kona.jpeg", note:"", tracks:[
-    { title:"Konayuki",  yt:"ox8-kJjLpWI" },
-    { title:"Sangatsu Kokonoka", yt:"iOpcHPKvHAE" },
-    { title:"スタンドバイミー",  yt:"GQyj59iYXWA" },
-    { title:"MONSTER",  yt:"c96VckH8LWQ" },
-    { title:"明日に架かる橋",  yt:"BFGz6OWxaFE" }
-  ] },
+  order101: { title:"Song title", artist:"Artist name", yt:"", cover:"", note:"For Mia, with love." },
   album102: { title:"Album title", artist:"Artist name", cover:"", note:"Our favorites, in order.",
               tracks:[ {title:"Track one", yt:""}, {title:"Track two", yt:""} ] }
 };
